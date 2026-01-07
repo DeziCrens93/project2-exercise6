@@ -1,0 +1,213 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Project 2 — VIP Guest Manager</title>
+  <style>
+    body{font-family:Segoe UI,Arial,sans-serif;background:#f7f7f7;color:#222;padding:24px}
+    .wrap{max-width:900px;margin:0 auto}
+    h1{color:#4b2e1e}
+    .card{background:#fff;padding:16px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,0.06);margin:12px 0}
+    label{display:block;margin-top:8px;font-weight:600}
+    input,select,textarea{width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;margin-top:6px;font-family:inherit}
+    .row{display:flex;gap:10px}
+    .row > *{flex:1}
+    .controls{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    button{padding:8px 12px;border-radius:6px;border:none;background:#d49b2a;color:#111;cursor:pointer}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    .actions button{margin-right:6px}
+    .muted{color:#666;font-size:0.95rem}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Caesar's VIP Guest Manager</h1>
+    <p class="muted">Add, edit, remove and manage VIPs using JavaScript objects.</p>
+
+    <div class="card">
+      <h3>Add / Edit VIP</h3>
+      <div>
+        <label for="vipName">Full name</label>
+        <input id="vipName" placeholder="e.g. Marcus Tullius" />
+
+        <div class="row">
+          <div>
+            <label for="vipTitle">Title</label>
+            <input id="vipTitle" placeholder="e.g. Senator" />
+          </div>
+          <div>
+            <label for="vipRank">Rank</label>
+            <select id="vipRank">
+              <option value="Consul">Consul</option>
+              <option value="Senator">Senator</option>
+              <option value="General">General</option>
+              <option value="Patron">Patron</option>
+              <option value="Guest">Guest</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="vipNote">Notes</label>
+        <textarea id="vipNote" rows="2" placeholder="Private notes for the host"></textarea>
+
+        <div class="controls">
+          <button id="addBtn">Add VIP</button>
+          <button id="updateBtn" disabled>Update Selected</button>
+          <button id="clearBtn">Clear Form</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Guest List</h3>
+      <div class="controls">
+        <button id="sortBtn">Sort A→Z</button>
+        <button id="reverseBtn">Reverse</button>
+        <button id="inviteBtn">Generate Invitations</button>
+        <button id="clearAllBtn">Clear All</button>
+      </div>
+
+      <table id="vipTable">
+        <thead><tr><th>Name</th><th>Title</th><th>Rank</th><th>Notes</th><th>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Invitation Preview</h3>
+      <div id="invites" class="muted">No invitations generated yet.</div>
+    </div>
+  </div>
+
+  <script>
+    // VIP manager using JS objects
+    let vips = [];
+    let selectedIndex = -1;
+
+    const els = {
+      name: document.getElementById('vipName'),
+      title: document.getElementById('vipTitle'),
+      rank: document.getElementById('vipRank'),
+      note: document.getElementById('vipNote'),
+      addBtn: document.getElementById('addBtn'),
+      updateBtn: document.getElementById('updateBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      tableBody: document.querySelector('#vipTable tbody'),
+      sortBtn: document.getElementById('sortBtn'),
+      reverseBtn: document.getElementById('reverseBtn'),
+      inviteBtn: document.getElementById('inviteBtn'),
+      clearAllBtn: document.getElementById('clearAllBtn'),
+      invites: document.getElementById('invites')
+    };
+
+    // Helpers
+    function clearForm() {
+      els.name.value = '';
+      els.title.value = '';
+      els.rank.value = 'Consul';
+      els.note.value = '';
+      selectedIndex = -1;
+      els.updateBtn.disabled = true;
+      els.addBtn.disabled = false;
+    }
+
+    function renderList() {
+      els.tableBody.innerHTML = '';
+      vips.forEach((vip, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(vip.name)}</td><td>${escapeHtml(vip.title)}</td><td>${escapeHtml(vip.rank)}</td><td>${escapeHtml(vip.note)}</td><td class="actions"></td>`;
+        const actions = tr.querySelector('.actions');
+
+        const editBtn = document.createElement('button'); editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', ()=>selectVIP(i));
+        const delBtn = document.createElement('button'); delBtn.textContent = 'Remove';
+        delBtn.addEventListener('click', ()=>removeVIP(i));
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+        els.tableBody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+
+    // CRUD
+    function addVIP(){
+      const name = els.name.value.trim();
+      if (!name) { alert('Name required'); return }
+      const vip = { name, title: els.title.value.trim(), rank: els.rank.value, note: els.note.value.trim() };
+      vips.push(vip);
+      renderList();
+      clearForm();
+    }
+
+    function selectVIP(i){
+      selectedIndex = i;
+      const vip = vips[i];
+      els.name.value = vip.name;
+      els.title.value = vip.title;
+      els.rank.value = vip.rank;
+      els.note.value = vip.note;
+      els.updateBtn.disabled = false;
+      els.addBtn.disabled = true;
+    }
+
+    function updateVIP(){
+      if (selectedIndex < 0) return;
+      vips[selectedIndex] = { name: els.name.value.trim(), title: els.title.value.trim(), rank: els.rank.value, note: els.note.value.trim() };
+      renderList();
+      clearForm();
+    }
+
+    function removeVIP(i){
+      if (!confirm('Remove this VIP?')) return;
+      vips.splice(i,1);
+      renderList();
+      clearForm();
+    }
+
+    // Utilities
+    function sortGuests(){
+      vips.sort((a,b)=>a.name.localeCompare(b.name));
+      renderList();
+    }
+
+    function reverseGuests(){
+      vips.reverse();
+      renderList();
+    }
+
+    function clearAll(){
+      if (!confirm('Clear entire VIP list?')) return;
+      vips = [];
+      renderList();
+      els.invites.textContent = 'No invitations generated yet.';
+    }
+
+    function generateInvitations(){
+      if (vips.length === 0) { alert('No VIPs to invite'); return }
+      const lines = vips.map(vip=>`Dearest ${vip.title} ${vip.name}, you are cordially invited to Caesar's assembly.`);
+      els.invites.innerHTML = lines.map(l=>`<div>${escapeHtml(l)}</div>`).join('');
+    }
+
+    // Wire up buttons
+    els.addBtn.addEventListener('click', addVIP);
+    els.updateBtn.addEventListener('click', updateVIP);
+    els.clearBtn.addEventListener('click', clearForm);
+    els.sortBtn.addEventListener('click', sortGuests);
+    els.reverseBtn.addEventListener('click', reverseGuests);
+    els.clearAllBtn.addEventListener('click', clearAll);
+    els.inviteBtn.addEventListener('click', generateInvitations);
+
+    // Seed with a few VIPs
+    vips.push({name:'Brutus',title:'Patron',rank:'Patron',note:'Trusted friend'});
+    vips.push({name:'Cassius',title:'Senator',rank:'Senator',note:'Invited with caution'});
+    vips.push({name:'Mark Antony',title:'General',rank:'General',note:'Honor guest'});
+    renderList();
+
+  </script>
+</body>
+</html>
